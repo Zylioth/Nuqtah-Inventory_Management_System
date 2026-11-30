@@ -1,0 +1,6 @@
+# Hide dotfiles (.env, .git, and friends) when the project is served by Apache.
+<FilesMatch "^\.">
+    Require all denied
+</FilesMatch>
+
+Options -Indexes

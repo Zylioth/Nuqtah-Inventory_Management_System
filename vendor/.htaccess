@@ -1,0 +1,2 @@
+# Vendored libraries. Loaded by PHP from disk, not over HTTP.
+Require all denied

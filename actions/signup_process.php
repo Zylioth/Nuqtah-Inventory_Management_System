@@ -7,14 +7,35 @@ include_once '../includes/mail_helper.php';
 if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['signup_btn'])) {
     
     // 1. Verify reCAPTCHA
-    $recaptcha_secret = "6LdkWG8sAAAAALhGukLq7d3il7siuoZTtnAFEPdN";
-    $recaptcha_response = $_POST['g-recaptcha-response'];
+    $recaptcha_secret   = $_ENV['RECAPTCHA_SECRET'] ?? '';
+    $recaptcha_response = $_POST['g-recaptcha-response'] ?? '';
 
-    $verify_url = "https://www.google.com/recaptcha/api/siteverify?secret=$recaptcha_secret&response=$recaptcha_response";
-    $response = file_get_contents($verify_url);
-    $response_keys = json_decode($response, true);
+    if ($recaptcha_secret === '' || $recaptcha_response === '') {
+        header("Location: ../signup.php?error=captcha_failed");
+        exit();
+    }
 
-    if (!$response_keys["success"]) {
+    $verify_url = "https://www.google.com/recaptcha/api/siteverify?secret=" . urlencode($recaptcha_secret)
+                . "&response=" . urlencode($recaptcha_response);
+
+    $response = false;
+    if (function_exists('curl_init')) {
+        $ch = curl_init($verify_url);
+        curl_setopt_array($ch, [
+            CURLOPT_RETURNTRANSFER => true,
+            CURLOPT_CONNECTTIMEOUT => 3,
+            CURLOPT_TIMEOUT        => 5,
+        ]);
+        $response = curl_exec($ch);
+        curl_close($ch);
+    } else {
+        $context  = stream_context_create(['http' => ['timeout' => 5]]);
+        $response = @file_get_contents($verify_url, false, $context);
+    }
+
+    $response_keys = json_decode((string) $response, true);
+
+    if (empty($response_keys['success'])) {
         header("Location: ../signup.php?error=captcha_failed");
         exit();
     }
@@ -55,8 +76,9 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['signup_btn'])) {
         $activateLink = $baseUrl . "/actions/activate.php?token=$token";
 
         $subject = "Verify Your Nuqtah Account";
+        $safeName = htmlspecialchars($full_name, ENT_QUOTES, 'UTF-8');
         $message = "
-            <h3>Welcome to Nuqtah, $full_name!</h3>
+            <h3>Welcome to Nuqtah, $safeName!</h3>
             <p>Thank you for registering as a <b>$role</b>. Before the ICT department can approve your access, please verify your email address by clicking the button below:</p>
             <br>
             <a href='$activateLink' style='display:inline-block; background: #00796B; color: white; padding: 12px 25px; text-decoration: none; border-radius: 30px; font-weight: bold;'>Verify Email Address</a>
@@ -72,7 +94,8 @@ if ($_SERVER["REQUEST_METHOD"] == "POST" && isset($_POST['signup_btn'])) {
         if ($e->getCode() == 23000) {
             header("Location: ../signup.php?error=user_exists");
         } else {
-            die("Database Error: " . $e->getMessage());
+            error_log('Signup error: ' . $e->getMessage());
+            header("Location: ../signup.php?error=server_error");
         }
         exit();
     }

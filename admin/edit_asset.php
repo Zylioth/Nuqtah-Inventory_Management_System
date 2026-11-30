@@ -1,6 +1,7 @@
 <?php
 session_start();
 include '../includes/db_connect.php'; 
+include_once '../includes/upload_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
     header("Location: ../login.php");
@@ -8,6 +9,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
 }
 
 $message = "";
+$upload_error = "";
 $asset_id = $_GET['id'] ?? null;
 
 if (!$asset_id) {
@@ -36,51 +38,53 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $old_image_name = $asset['asset_image']; 
     $image_name = $old_image_name; 
 
-    if (isset($_FILES['asset_image']) && $_FILES['asset_image']['error'] == 0) {
-        $target_dir = "../assets/upload/";
-        $file_ext = pathinfo($_FILES["asset_image"]["name"], PATHINFO_EXTENSION);
-        $new_image_name = time() . "_" . preg_replace("/[^a-zA-Z0-9.]/", "_", $name) . "." . $file_ext;
-        
-        if (move_uploaded_file($_FILES["asset_image"]["tmp_name"], $target_dir . $new_image_name)) {
-            $image_name = $new_image_name; 
-            
-            if (!empty($old_image_name) && $old_image_name !== $new_image_name) {
-                $old_file_path = $target_dir . $old_image_name;
-                if (file_exists($old_file_path)) {
+    if (isset($_FILES['asset_image']) && ($_FILES['asset_image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        $upload = nq_store_asset_image($_FILES['asset_image'], $name, "../assets/upload/");
+        if (!$upload['ok']) {
+            $upload_error = $upload['error'];
+            $message = "error";
+        } else {
+            $image_name = $upload['name'];
+
+            if (!empty($old_image_name) && $old_image_name !== $image_name) {
+                $old_file_path = "../assets/upload/" . basename($old_image_name);
+                if (is_file($old_file_path)) {
                     unlink($old_file_path);
                 }
             }
         }
     }
 
-    try {
-        $sql = "UPDATE assets SET asset_name = ?, category = ?, total_stock = ?, current_stock = ?, status = ?, asset_image = ? WHERE asset_id = ?";
-        $stmt = $pdo->prepare($sql);
-        if ($stmt->execute([$name, $category, $total_stock, $current_stock, $status, $image_name, $asset_id])) {
-            
-            // --- ACTIVITY LOG START ---
-            $admin_id = $_SESSION['user_id'];
-            $admin_name = $_SESSION['full_name'] ?? 'Admin';
-            
-            // Craft a detailed log message
-            $log_msg = "Admin $admin_name UPDATED asset: $name (ID: #$asset_id). New Stock: $current_stock/$total_stock.";
-            
-            logActivity($pdo, $admin_id, $log_msg);
-            // --- ACTIVITY LOG END ---
+    if ($message !== "error") {
+        try {
+            $sql = "UPDATE assets SET asset_name = ?, category = ?, total_stock = ?, current_stock = ?, status = ?, asset_image = ? WHERE asset_id = ?";
+            $stmt = $pdo->prepare($sql);
+            if ($stmt->execute([$name, $category, $total_stock, $current_stock, $status, $image_name, $asset_id])) {
 
-            $message = "success";
-            
-            // Refresh local data for the preview
-            $asset['asset_name'] = $name;
-            $asset['category'] = $category;
-            $asset['total_stock'] = $total_stock;
-            $asset['current_stock'] = $current_stock;
-            $asset['asset_image'] = $image_name;
-        } else {
+                // --- ACTIVITY LOG START ---
+                $admin_id = $_SESSION['user_id'];
+                $admin_name = $_SESSION['full_name'] ?? 'Admin';
+
+                // Craft a detailed log message
+                $log_msg = "Admin $admin_name UPDATED asset: $name (ID: #$asset_id). New Stock: $current_stock/$total_stock.";
+
+                logActivity($pdo, $admin_id, $log_msg);
+                // --- ACTIVITY LOG END ---
+
+                $message = "success";
+
+                // Refresh local data for the preview
+                $asset['asset_name'] = $name;
+                $asset['category'] = $category;
+                $asset['total_stock'] = $total_stock;
+                $asset['current_stock'] = $current_stock;
+                $asset['asset_image'] = $image_name;
+            } else {
+                $message = "error";
+            }
+        } catch (PDOException $e) {
             $message = "error";
         }
-    } catch (PDOException $e) {
-        $message = "error";
     }
 }
 ?>
@@ -141,7 +145,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                         </div>
                     <?php elseif ($message == "error"): ?>
                         <div class="alert alert-danger border-0 rounded-3 py-3 mb-4">
-                            <i class="bi bi-exclamation-triangle-fill me-2"></i> Failed to update asset.
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                            <?php echo $upload_error !== '' ? htmlspecialchars($upload_error) : 'Failed to update asset.'; ?>
                         </div>
                     <?php endif; ?>
 

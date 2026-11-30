@@ -1,1 +1,17 @@
+# Local configuration and credentials
 .env
+.env.*
+!.env.example
+
+# Logs
+*.log
+error_log
+php_errors.log
+
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp

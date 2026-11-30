@@ -25,7 +25,9 @@ if (isset($_GET['token'])) {
             exit();
         }
     } catch (PDOException $e) {
-        die("System Error: " . $e->getMessage());
+        error_log('Activation error: ' . $e->getMessage());
+        header("Location: ../login.php?error=database_error");
+        exit();
     }
 } else {
     // No token provided in the URL

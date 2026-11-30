@@ -1,6 +1,7 @@
 <?php
 session_start();
 include '../includes/db_connect.php'; 
+include_once '../includes/upload_helper.php';
 
 if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
     header("Location: ../login.php");
@@ -8,6 +9,7 @@ if (!isset($_SESSION['user_id']) || $_SESSION['role'] !== 'Admin') {
 }
 
 $message = ""; 
+$upload_error = "";
 
 if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $name = $_POST['asset_name'];
@@ -20,39 +22,40 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
     $status = ($current_stock > 0) ? 'Available' : 'Out of Stock';
     
     $image_name = "";
-    if (isset($_FILES['asset_image']) && $_FILES['asset_image']['error'] == 0) {
-        $target_dir = "../assets/upload/";
-        if (!is_dir($target_dir)) {
-            mkdir($target_dir, 0777, true);
-        }
-        $file_ext = pathinfo($_FILES["asset_image"]["name"], PATHINFO_EXTENSION);
-        $image_name = time() . "_" . preg_replace("/[^a-zA-Z0-9.]/", "_", $name) . "." . $file_ext;
-        $target_file = $target_dir . $image_name;
-        move_uploaded_file($_FILES["asset_image"]["tmp_name"], $target_file);
-    }
-
-    try {
-        $sql = "INSERT INTO assets (asset_name, category, total_stock, current_stock, status, asset_image) VALUES (?, ?, ?, ?, ?, ?)";
-        $stmt = $pdo->prepare($sql);
-        
-        if ($stmt->execute([$name, $category, $total_stock, $current_stock, $status, $image_name])) {
-            
-            // --- ACTIVITY LOG START ---
-            $new_asset_id = $pdo->lastInsertId(); // Get the ID of the asset we just created
-            $admin_id = $_SESSION['user_id'];
-            $admin_name = $_SESSION['full_name'] ?? 'Admin'; // Fallback if name isn't in session
-            
-            $log_msg = "Admin $admin_name ADDED a new asset: $name (ID: #$new_asset_id) with initial stock of $initial_stock.";
-            
-            logActivity($pdo, $admin_id, $log_msg);
-            // --- ACTIVITY LOG END ---
-
-            $message = "success";
+    if (isset($_FILES['asset_image']) && ($_FILES['asset_image']['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_NO_FILE) {
+        $upload = nq_store_asset_image($_FILES['asset_image'], $name, "../assets/upload/");
+        if ($upload['ok']) {
+            $image_name = $upload['name'];
         } else {
+            $upload_error = $upload['error'];
             $message = "error";
         }
-    } catch (PDOException $e) {
-        $message = "error";
+    }
+
+    if ($message !== "error") {
+        try {
+            $sql = "INSERT INTO assets (asset_name, category, total_stock, current_stock, status, asset_image) VALUES (?, ?, ?, ?, ?, ?)";
+            $stmt = $pdo->prepare($sql);
+
+            if ($stmt->execute([$name, $category, $total_stock, $current_stock, $status, $image_name])) {
+
+                // --- ACTIVITY LOG START ---
+                $new_asset_id = $pdo->lastInsertId(); // Get the ID of the asset we just created
+                $admin_id = $_SESSION['user_id'];
+                $admin_name = $_SESSION['full_name'] ?? 'Admin'; // Fallback if name isn't in session
+
+                $log_msg = "Admin $admin_name ADDED a new asset: $name (ID: #$new_asset_id) with initial stock of $initial_stock.";
+
+                logActivity($pdo, $admin_id, $log_msg);
+                // --- ACTIVITY LOG END ---
+
+                $message = "success";
+            } else {
+                $message = "error";
+            }
+        } catch (PDOException $e) {
+            $message = "error";
+        }
     }
 }
 ?>
@@ -112,7 +115,8 @@ if ($_SERVER['REQUEST_METHOD'] == 'POST') {
                         </div>
                     <?php elseif ($message == "error"): ?>
                         <div class="alert alert-danger border-0 rounded-3 py-3">
-                            <i class="bi bi-exclamation-triangle-fill me-2"></i> Failed to add asset. Please check the database.
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i>
+                            <?php echo $upload_error !== '' ? htmlspecialchars($upload_error) : 'Failed to add asset. Please check the database.'; ?>
                         </div>
                     <?php endif; ?>
 
