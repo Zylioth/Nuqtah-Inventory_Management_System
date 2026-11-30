@@ -19,6 +19,15 @@ I built it as my final year capstone project. The repository is public so other 
 - GitHub: [@Zylioth](https://github.com/Zylioth)
 - Status: capstone finished, maintained occasionally
 
+## Screenshots
+
+The public landing page, sign in, admin dashboard, equipment catalogue, borrowing request queue, and audit log. Captures use the demo dataset, so the names are fictional.
+
+| ![Public landing page](docs/screenshots/landing.jpg) | ![Sign in](docs/screenshots/login.jpg) |
+| :---: | :---: |
+| ![Admin dashboard](docs/screenshots/admin-dashboard.jpg) | ![Equipment catalogue](docs/screenshots/inventory-list.jpg) |
+| ![Borrowing request queue](docs/screenshots/request-queue.jpg) | ![Audit log](docs/screenshots/activity-log.jpg) |
+
 ## Features
 
 For students and staff:
@@ -78,6 +87,7 @@ Nuqtah_IT/
 ├── database/
 │   ├── schema.sql        Table structure for a fresh install
 │   └── migrations/       Schema changes for existing installs
+├── docs/screenshots/     Images used in this README
 ├── includes/
 │   ├── db_connect.php    Loads .env and opens the PDO connection
 │   ├── mail_helper.php   SMTP mailer and the HTML email template
