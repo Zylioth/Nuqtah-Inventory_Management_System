@@ -162,11 +162,11 @@ if ($report_type == 'borrowing') {
                     </div>
                     <div class="col-md-3">
                         <label class="form-label fw-bold small text-muted">FROM DATE</label>
-                        <input type="date" name="date_from" value="<?php echo $date_from; ?>" class="form-control border-0 bg-light rounded-3">
+                        <input type="date" name="date_from" value="<?php echo htmlspecialchars($date_from, ENT_QUOTES, 'UTF-8'); ?>" class="form-control border-0 bg-light rounded-3">
                     </div>
                     <div class="col-md-3">
                         <label class="form-label fw-bold small text-muted">TO DATE</label>
-                        <input type="date" name="date_to" value="<?php echo $date_to; ?>" class="form-control border-0 bg-light rounded-3">
+                        <input type="date" name="date_to" value="<?php echo htmlspecialchars($date_to, ENT_QUOTES, 'UTF-8'); ?>" class="form-control border-0 bg-light rounded-3">
                     </div>
                     <div class="col-md-3 d-flex gap-2">
                         <button type="submit" class="btn btn-teal w-100 rounded-pill fw-bold py-2">Generate Report</button>
